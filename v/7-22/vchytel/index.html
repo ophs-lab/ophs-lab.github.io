@@ -180,16 +180,21 @@ const ANS = (() => {
       else { d.journal = d.journal.filter(x => x.lesson !== body.lesson).concat(body.rows.map(x => Object.assign({ lesson: body.lesson, group: body.group, num: body.num, day: body.day }, x))); r = { ok: true }; }
     }
     else if (p.a === 'state') r = { task: d.cur[L] || '', closed: d.closed[L] || [], q: pub(find(d.cur[L])) };
-    else if (p.a === 'mine') {     // as answers.gs: marks only for closed questions, not the one on now
-      const cur = d.cur[L] || '';
-      const marks = (d.closed[L] || []).filter(id => id !== cur).map(find).filter(Boolean)
-        .map(t => { const a = last(t.id, p.u); return { id: t.id, title: t.title, ok: a ? isRight(t, a.ans) : null }; });
+    else if (p.a === 'mine') {     // as answers.gs: closed questions and final answers, the one on now only if final
+      const cur = d.cur[L] || '', cl = d.closed[L] || [];
+      const marks = tasks.filter(t => (cl.indexOf(t.id) >= 0 || t.id === cur) && (t.id !== cur || (last(t.id, p.u) || {}).fin))
+        .map(t => markOf(t, last(t.id, p.u)));
       r = { marks, right: marks.filter(m => m.ok === true).length, total: marks.length };
     }
     else if (p.a === 'answer') {
+      const had = last(p.task, p.u), t = find(p.task), fin = String(p.fin) === '1';
       if (!p.name || !p.ans) r = { error: 'fields' };
       else if (p.task !== d.cur[L]) r = { error: 'closed' };
-      else { d.rows.push({ lesson: L, task: p.task, sid: p.u, name: p.name, ans: p.ans, t: Date.now() }); r = { ok: true }; }
+      else if (had && had.fin) r = { error: 'final', mark: t ? markOf(t, had) : null };
+      else {
+        const row = { lesson: L, task: p.task, sid: p.u, name: p.name, ans: p.ans, t: Date.now(), fin: fin ? 1 : 0 };
+        d.rows.push(row); r = fin && t ? { ok: true, mark: markOf(t, row) } : { ok: true };
+      }
     }
     else if (p.key !== 'test') r = { error: 'key' };
     else if (p.a === 'set') {      // as answers.gs: the question switched off joins the closed list
@@ -243,6 +248,17 @@ const ANS = (() => {
     return String(+g.toFixed(6)).replace('.', ',').replace('-', '−');
   }
   function normName(s) { return String(s).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  /* the right answer as text and a student's mark, as answers.gs gives them (the mock only) */
+  const LET = ['А', 'Б', 'В', 'Г', 'Ґ', 'Д'];
+  function shown(t) {
+    if (t.type === 'choice') return t.correct + ') ' + ((t.options || [])[LET.indexOf(t.correct)] || '');
+    return String(t.answer).replace('.', ',').replace('-', '−') + (t.unit ? ' ' + t.unit : '');
+  }
+  function markOf(t, a) {
+    const m = { id: t.id, title: t.title, ok: a ? isRight(t, a.ans) : null };
+    if (a && a.fin) Object.assign(m, { fin: 1, ans: a.ans, correct: shown(t) });
+    return m;
+  }
 
   /* journal of a lesson from all answers: one row per student name */
   function journal(tasks, answers) {
@@ -497,11 +513,12 @@ const OP = (() => {
     answersSel.forEach(a => { const g = ANS.group(t, a.ans); (groups[g] = groups[g] || { n: 0, ok: ANS.isRight(t, a.ans), names: [] }); groups[g].n++; groups[g].names.push(a.name); });
     const list = Object.entries(groups).sort((a, b) => b[1].n - a[1].n);
     const max = list.length ? list[0][1].n : 1;
-    const nOk = answersSel.filter(a => ANS.isRight(t, a.ans)).length;
+    const nOk = answersSel.filter(a => ANS.isRight(t, a.ans)).length, nFin = answersSel.filter(a => a.fin).length;
     const on = t.id === cur;
     let h = '<div class="stat ' + (on ? 'on' : 'off') + '">' + (on ? 'Учні бачать це питання' : 'Учні цього питання не бачать') + '</div>';
     h += '<div class="t2" style="color:var(--ink3)">' + esc(t.title) + '</div><div class="q">' + esc(t.text) + '</div>';
     h += '<div style="display:flex;gap:28px;align-items:baseline;flex-wrap:wrap"><div><div class="big">' + answersSel.length + '</div><div class="note">відповіли</div></div>' +
+      '<div><div class="big">' + nFin + '</div><div class="note">з них остаточно</div></div>' +
       '<div><div class="big" style="color:var(--green)">' + nOk + '</div><div class="note">правильно: ' + esc(right) + '</div></div></div>';
     h += list.map(([g, v]) => {
       const lab = t.type === 'choice' ? g + ') ' + (t.options[LET.indexOf(g)] || '') : g + ' ' + (t.unit || '');

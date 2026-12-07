@@ -116,6 +116,11 @@ footer { margin-top: 16px; font-size: 12.5px; color: var(--ink3); }
 .score .ch { font-size: 14px; padding: 4px 10px; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--ink2); }
 .score .ch.ok { background: rgba(31,181,127,.2); color: var(--green); }
 .score .ch.no { background: rgba(255,90,90,.16); color: #ff9b9b; }
+.fin { margin-top: 4px; padding: 12px 14px; border-radius: 12px; font-size: 18px; line-height: 1.5; }
+.fin.ok { background: rgba(31,181,127,.18); color: var(--green); }
+.fin.no { background: rgba(255,90,90,.14); color: #ff9b9b; }
+.fin .right { color: var(--ink); font-size: 17px; margin-top: 4px; }
+.hint { margin-top: 8px; font-size: 14px; color: var(--ink3); }
 .name input { flex: 1 1 220px; font: inherit; font-size: 17px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line);
   background: rgba(0,0,0,.25); color: #fff; }
 </style>
@@ -129,7 +134,7 @@ footer { margin-top: 16px; font-size: 12.5px; color: var(--ink3); }
   <div class="panel" id="who"></div>
   <div class="card" id="card"></div>
   <div class="panel score hidden" id="score"></div>
-  <footer>Питання відкриває вчитель, і сторінка сама показує те, яке зараз на занятті. Поки питання відкрите, відповідь можна змінити: зараховується остання. Чи правильна відповідь, видно, коли вчитель закриє питання.</footer>
+  <footer>Питання відкриває вчитель, і сторінка сама показує те, яке зараз на занятті. Поки питання відкрите, відповідь можна змінити: зараховується остання. Чи правильна відповідь, видно, коли вчитель закриє питання. Якщо ж ви певні, натисніть «Остаточна відповідь»: змінити її вже не можна, зате одразу видно, чи вона правильна, і правильну відповідь.</footer>
 </div>
 <pre id="selftest" class="hidden"></pre>
 <script>
@@ -168,16 +173,21 @@ const ANS = (() => {
       else { d.journal = d.journal.filter(x => x.lesson !== body.lesson).concat(body.rows.map(x => Object.assign({ lesson: body.lesson, group: body.group, num: body.num, day: body.day }, x))); r = { ok: true }; }
     }
     else if (p.a === 'state') r = { task: d.cur[L] || '', closed: d.closed[L] || [], q: pub(find(d.cur[L])) };
-    else if (p.a === 'mine') {     // as answers.gs: marks only for closed questions, not the one on now
-      const cur = d.cur[L] || '';
-      const marks = (d.closed[L] || []).filter(id => id !== cur).map(find).filter(Boolean)
-        .map(t => { const a = last(t.id, p.u); return { id: t.id, title: t.title, ok: a ? isRight(t, a.ans) : null }; });
+    else if (p.a === 'mine') {     // as answers.gs: closed questions and final answers, the one on now only if final
+      const cur = d.cur[L] || '', cl = d.closed[L] || [];
+      const marks = tasks.filter(t => (cl.indexOf(t.id) >= 0 || t.id === cur) && (t.id !== cur || (last(t.id, p.u) || {}).fin))
+        .map(t => markOf(t, last(t.id, p.u)));
       r = { marks, right: marks.filter(m => m.ok === true).length, total: marks.length };
     }
     else if (p.a === 'answer') {
+      const had = last(p.task, p.u), t = find(p.task), fin = String(p.fin) === '1';
       if (!p.name || !p.ans) r = { error: 'fields' };
       else if (p.task !== d.cur[L]) r = { error: 'closed' };
-      else { d.rows.push({ lesson: L, task: p.task, sid: p.u, name: p.name, ans: p.ans, t: Date.now() }); r = { ok: true }; }
+      else if (had && had.fin) r = { error: 'final', mark: t ? markOf(t, had) : null };
+      else {
+        const row = { lesson: L, task: p.task, sid: p.u, name: p.name, ans: p.ans, t: Date.now(), fin: fin ? 1 : 0 };
+        d.rows.push(row); r = fin && t ? { ok: true, mark: markOf(t, row) } : { ok: true };
+      }
     }
     else if (p.key !== 'test') r = { error: 'key' };
     else if (p.a === 'set') {      // as answers.gs: the question switched off joins the closed list
@@ -231,6 +241,17 @@ const ANS = (() => {
     return String(+g.toFixed(6)).replace('.', ',').replace('-', '−');
   }
   function normName(s) { return String(s).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  /* the right answer as text and a student's mark, as answers.gs gives them (the mock only) */
+  const LET = ['А', 'Б', 'В', 'Г', 'Ґ', 'Д'];
+  function shown(t) {
+    if (t.type === 'choice') return t.correct + ') ' + ((t.options || [])[LET.indexOf(t.correct)] || '');
+    return String(t.answer).replace('.', ',').replace('-', '−') + (t.unit ? ' ' + t.unit : '');
+  }
+  function markOf(t, a) {
+    const m = { id: t.id, title: t.title, ok: a ? isRight(t, a.ans) : null };
+    if (a && a.fin) Object.assign(m, { fin: 1, ans: a.ans, correct: shown(t) });
+    return m;
+  }
 
   /* journal of a lesson from all answers: one row per student name */
   function journal(tasks, answers) {
@@ -450,19 +471,42 @@ const OP = (() => {
     }
     c.className = 'card';
     let h = '<div class="t">' + esc(t.title) + '</div><div class="q">' + esc(t.text) + '</div>';
+    const fm = finalMark(t.id);
+    if (fm) {                      // a final answer: nothing to change, the mark and the right answer at once
+      c.innerHTML = h + '<div class="fin ' + (fm.ok ? 'ok' : 'no') + '">Ваша остаточна відповідь: <b>' + esc(label(t, fm.ans)) + '</b> ' +
+        (fm.ok ? '✓ правильно' : '✗ неправильно') + '<div class="right">Правильна відповідь: <b>' + esc(fm.correct) + '</b></div></div>';
+      return;
+    }
+    const two = '<button class="btn pri" id="go">Надіслати</button><button class="btn" id="fin">Остаточна відповідь</button>';
     if (t.type === 'choice') {
       h += '<div class="opts">' + (t.options || []).map((o, i) => '<button data-v="' + LET[i] + '"' + ((choice || sent[t.id]) === LET[i] ? ' class="on"' : '') + '>' + LET[i] + ') ' + esc(o) + '</button>').join('') + '</div>';
-      h += '<div class="btns" style="margin-top:12px"><button class="btn pri" id="go">Надіслати</button></div>';
+      h += '<div class="btns" style="margin-top:12px">' + two + '</div>';
     } else {
-      h += '<div class="inrow"><input id="ans" inputmode="decimal" autocomplete="off" placeholder="число" value="' + esc(sent[t.id] || '') + '"><span class="unit">' + esc(t.unit || '') + '</span>' +
-        '<button class="btn pri" id="go">Надіслати</button></div>';
+      h += '<div class="inrow"><input id="ans" inputmode="decimal" autocomplete="off" placeholder="число" value="' + esc(sent[t.id] || '') + '"><span class="unit">' + esc(t.unit || '') + '</span></div>' +
+        '<div class="btns" style="margin-top:12px">' + two + '</div>';
     }
-    h += '<div class="status" id="st"></div>';
+    h += '<div class="hint">«Остаточна відповідь» змінити вже не можна, зате одразу видно, чи вона правильна.</div><div class="status" id="st"></div>';
     c.innerHTML = h;
-    if (sent[t.id]) status('Надіслано: ' + sent[t.id] + ' ' + (t.unit || '') + '. Поки питання відкрите, відповідь можна змінити.', 'ok');
+    if (sent[t.id]) status('Надіслано: ' + label(t, sent[t.id]) + '. Поки питання відкрите, відповідь можна змінити.', 'ok');
     if (t.type === 'choice') document.querySelectorAll('.opts button').forEach(b => b.onclick = () => { choice = b.dataset.v; document.querySelectorAll('.opts button').forEach(x => x.classList.toggle('on', x === b)); });
-    $('#go').onclick = () => send(t);
-    const inp = $('#ans'); if (inp) inp.onkeydown = e => { if (e.key === 'Enter') send(t); };
+    $('#go').onclick = () => send(t, false);
+    $('#fin').onclick = () => send(t, true);
+    const inp = $('#ans'); if (inp) inp.onkeydown = e => { if (e.key === 'Enter') send(t, false); };
+  }
+
+  /* the student's answer as text: «Б) Сусідній» or «7 м» */
+  function label(t, v) {
+    if (t.type === 'choice') { const i = LET.indexOf(String(v).trim()); return i >= 0 && t.options && t.options[i] ? v + ') ' + t.options[i] : String(v); }
+    return String(v) + (t.unit ? ' ' + t.unit : '');
+  }
+  function finalMark(id) { return marks && marks.marks ? marks.marks.find(m => m.id === id && m.fin) : null; }
+  /* a mark that came with the answer goes into the marks at once; the service then sends the full list */
+  function addMark(m) {
+    if (!m) return;
+    marks = marks && marks.marks ? marks : { marks: [], right: 0, total: 0 };
+    marks.marks = marks.marks.filter(x => x.id !== m.id).concat([m]);
+    marks.right = marks.marks.filter(x => x.ok === true).length; marks.total = marks.marks.length;
+    renderScore(); renderCard();
   }
 
   /* feedback: for every question the teacher has closed, whether the student's answer was right, and the count of
@@ -477,20 +521,33 @@ const OP = (() => {
     s.classList.remove('hidden');
   }
   function loadMarks() {
-    return ANS.get({ a: 'mine', lesson: L.id, u: sid }).then(r => { if (r && Array.isArray(r.marks)) { marks = r; renderScore(); } }).catch(() => { closedSeen = null; });
+    return ANS.get({ a: 'mine', lesson: L.id, u: sid }).then(r => {
+      if (!r || !Array.isArray(r.marks)) return;
+      const was = !!finalMark(cur);
+      marks = r; renderScore();
+      if (!!finalMark(cur) !== was) renderCard();       // e.g. the page reopened after a final answer; a typed answer is not lost otherwise
+    }).catch(() => { closedSeen = null; });
   }
 
   function status(msg, cls) { const s = $('#st'); if (!s) return; s.textContent = msg; s.className = 'status ' + (cls || ''); }
 
-  function send(t) {
+  function send(t, fin) {
     if (!name) { status('Спершу впишіть прізвище та ім’я вгорі.', 'err'); return; }
     if (t.id !== cur) { status('Це питання вже закрите.', 'err'); return; }
     let v;
     if (t.type === 'choice') { v = choice || sent[t.id]; if (!v) { status('Виберіть варіант.', 'err'); return; } }
     else { v = $('#ans').value.trim(); if (!isFinite(ANS.num(v))) { status('Впишіть число.', 'err'); return; } }
+    if (fin && !window.confirm('Остаточна відповідь: ' + label(t, v) + '. Змінити її вже не можна. Надіслати?')) return;
     status('Надсилаю…');
-    ANS.get({ a: 'answer', lesson: L.id, task: t.id, u: sid, name, ans: v }).then(r => {   // not «sid»: Google keeps that name
-      if (r && r.ok) { sent[t.id] = v; store.set('ophs_sent_' + L.id, JSON.stringify(sent)); if (t.id === cur) status('Надіслано: ' + v + ' ' + (t.unit || '') + '. Поки питання відкрите, відповідь можна змінити.', 'ok'); }
+    const p = { a: 'answer', lesson: L.id, task: t.id, u: sid, name, ans: v };   // not «sid»: Google keeps that name
+    if (fin) p.fin = 1;
+    ANS.get(p).then(r => {
+      if (r && r.ok) {
+        sent[t.id] = v; store.set('ophs_sent_' + L.id, JSON.stringify(sent));
+        if (r.mark) addMark(r.mark);
+        else if (t.id === cur) status('Надіслано: ' + label(t, v) + '. Поки питання відкрите, відповідь можна змінити.', 'ok');
+      }
+      else if (r && r.error === 'final') addMark(r.mark);
       else if (r && r.error === 'closed') status('Це питання вже закрите.', 'err');
       else if (r && r.error === 'server') status('Сервіс відповідей не записав відповідь (' + r.msg + '). Скажіть учителю.', 'err');
       else status('Не вдалося надіслати, спробуйте ще раз.', 'err');
@@ -531,7 +588,18 @@ const OP = (() => {
       })
       .then(() => set('m1'))
       .then(() => { out.push('m2 closed:' + $('#score .tot').textContent + ':' + Array.from(document.querySelectorAll('#score .ch')).map(x => x.textContent).join(',')); return set('-'); })
-      .then(() => { out.push('m1 closed:' + $('#score .tot').textContent);
+      .then(() => { out.push('m1 closed:' + $('#score .tot').textContent); return set('m3'); })
+      .then(() => {                // a final answer while m3 is still on: locked, the mark and the right answer at once
+        window.confirm = () => true;
+        $('#ans').value = '7'; $('#fin').click();
+        return new Promise(r => setTimeout(r, 200));
+      })
+      .then(() => { const f = $('#card .fin');
+        out.push('m3 final:' + (f ? f.className + ':' + f.querySelector('.right').textContent : 'none') + ':inputs=' + document.querySelectorAll('#card input, #card .btn').length);
+        return ANS.get({ a: 'answer', lesson: L.id, task: 'm3', u: sid, name, ans: '10' }); })
+      .then(r => { out.push('m3 changed after final:' + (r.error || 'yes')); out.push('score:' + $('#score .tot').textContent);
+        marks = null; renderCard(); return loadMarks(); })            // as a reopened page: the lock comes from the service
+      .then(() => { const f = $('#card .fin'); out.push('m3 after reload:' + (f ? 'locked' : 'open'));
         out.push('lesson questions in the page:' + (typeof window.TASKS !== 'undefined'));
         $('#selftest').textContent = out.join(' | '); $('#selftest').classList.remove('hidden'); });
   }
