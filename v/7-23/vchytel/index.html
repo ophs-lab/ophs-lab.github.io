@@ -290,6 +290,7 @@ const ANS = (() => {
   return { mock, ready, get, post, num, isRight, group, journal, normName };
 })();
 
+window.PICK_NEXT = true;   // the teacher's page opens the lesson going on or the next one (src/lesson_pick.js)
 window.LESSONS = [{"id": "7-23", "title": "Заняття 23. Додавання швидкостей", "group": "7 клас", "date": "2026-12-09", "start": "19:00", "open": "2026-12-09 18:45", "close": "2026-12-09 20:30"}];
 /* The lesson of an answers page and whether its form is open for the students. build_sims.py puts window.LESSONS
    before this code: the lessons of the class (or the one lesson of a page v/<cls>-<NN>), each with id, title, group,
@@ -309,11 +310,16 @@ window.KYIV_NOW = function () {
   }
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 };
-/* the lesson of today: the last one whose date has come (the first one before them all); #<cls>-<NN> picks another */
+/* the student's lesson: the last one whose date has come (the first one before them all). The teacher's page
+   (window.PICK_NEXT, author 07.12.2026: «чтоб у меня в этом выпадающем меню автоматически открывалось последнее»):
+   the first lesson whose form has not closed yet, i.e. the lesson going on or the next one (the last one after them
+   all), so that after a lesson the teacher sees the next one, never a lesson ahead of the students during a lesson.
+   #<cls>-<NN> in the address picks another lesson. */
 window.LESSON = (function (A) {
   const h = location.hash.slice(1), pick = A.filter(x => x.id === h)[0];
   if (pick) return pick;
-  const today = window.KYIV_NOW().slice(0, 10);
+  const now = window.KYIV_NOW(), today = now.slice(0, 10);
+  if (window.PICK_NEXT) return A.filter(x => x.close > now)[0] || A[A.length - 1];
   let L = A[0];
   A.forEach(x => { if (x.date <= today) L = x; });
   return L;

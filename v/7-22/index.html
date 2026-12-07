@@ -300,11 +300,16 @@ window.KYIV_NOW = function () {
   }
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 };
-/* the lesson of today: the last one whose date has come (the first one before them all); #<cls>-<NN> picks another */
+/* the student's lesson: the last one whose date has come (the first one before them all). The teacher's page
+   (window.PICK_NEXT, author 07.12.2026: «чтоб у меня в этом выпадающем меню автоматически открывалось последнее»):
+   the first lesson whose form has not closed yet, i.e. the lesson going on or the next one (the last one after them
+   all), so that after a lesson the teacher sees the next one, never a lesson ahead of the students during a lesson.
+   #<cls>-<NN> in the address picks another lesson. */
 window.LESSON = (function (A) {
   const h = location.hash.slice(1), pick = A.filter(x => x.id === h)[0];
   if (pick) return pick;
-  const today = window.KYIV_NOW().slice(0, 10);
+  const now = window.KYIV_NOW(), today = now.slice(0, 10);
+  if (window.PICK_NEXT) return A.filter(x => x.close > now)[0] || A[A.length - 1];
   let L = A[0];
   A.forEach(x => { if (x.date <= today) L = x; });
   return L;
@@ -479,7 +484,6 @@ const OP = (() => {
   $('#sub').textContent = L.group + ' · ' + L.title;
   const LET = ['А', 'Б', 'В', 'Г', 'Ґ', 'Д'];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const DDMM = s => String(s).slice(8, 10) + '.' + String(s).slice(5, 7);
   // the form is open only during the lesson (author 07.12.2026: «давай закрывать форму для учеников если занятие
   // прошло»); the mock pages ignore the clock, #mock-before and #mock-after show the two other cards
   const phase = () => ANS.mock ? (/before/.test(location.hash) ? 'before' : /after/.test(location.hash) ? 'after' : 'open')
@@ -506,9 +510,10 @@ const OP = (() => {
     const ph = phase();
     if (ph !== 'open') {
       c.className = 'card wait';
+      // no clock times for the students (author 07.12.2026: «им конкретика не нужна, просто відповіді приймались на занятті»)
       c.innerHTML = ph === 'before'
-        ? '<div class="big">Заняття почнеться о ' + esc(L.start) + ' (' + DDMM(L.date) + ')</div><div class="note">Відповідати можна буде під час заняття: питання з’явиться тут саме, коли вчитель його відкриє.</div>'
-        : '<div class="big">Заняття завершилося</div><div class="note">Відповіді на питання цього заняття приймалися до ' + esc(String(L.close).slice(11)) + ' (' + DDMM(L.close) + '). Наступне заняття з’явиться тут у свій день: оновіть сторінку.</div>';
+        ? '<div class="big">Питання з’являться на занятті</div><div class="note">Коли вчитель відкриє питання, воно з’явиться тут саме, нічого натискати не треба.</div>'
+        : '<div class="big">Заняття завершилося</div><div class="note">Відповіді приймалися на занятті. Наступне заняття з’явиться тут у свій день: оновіть сторінку.</div>';
       return;
     }
     if (!t) {
