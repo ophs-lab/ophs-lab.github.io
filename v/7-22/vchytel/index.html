@@ -136,6 +136,7 @@ a.lnk { color: var(--ink3); font-size: 13px; }
     <div><div class="t1">Відповіді учнів</div><div class="t2" id="sub"></div></div>
   </header>
   <div class="panel hidden" id="keyp"></div>
+  <div class="panel hidden" id="phase" style="padding:10px 16px; color: var(--gold)"></div>
   <div class="tabs"><button class="tab on" data-v="live">Відповіді</button><button class="tab" data-v="journal">Журнал заняття</button></div>
   <div id="live" class="grid">
     <div class="panel tl" id="tl"></div>
@@ -289,7 +290,41 @@ const ANS = (() => {
   return { mock, ready, get, post, num, isRight, group, journal, normName };
 })();
 
-window.LESSON = { id: '7-22', title: 'Заняття 22. Відносність руху', group: '7 клас' };
+window.LESSONS = [{"id": "7-22", "title": "Заняття 22. Відносність руху", "group": "7 клас", "date": "2026-12-07", "start": "19:00", "open": "2026-12-07 18:45", "close": "2026-12-07 20:30"}];
+/* The lesson of an answers page and whether its form is open for the students. build_sims.py puts window.LESSONS
+   before this code: the lessons of the class (or the one lesson of a page v/<cls>-<NN>), each with id, title, group,
+   date, start (HH:MM) and the form's open and close moments ('YYYY-MM-DD HH:MM', Kyiv time) from schedule.json.
+   Author 07.12.2026: one page per class; «давай закрывать форму для учеников если занятие прошло! начало занятий
+   всегда в 7 … а конец … скажем в 20-30 … для других классов через полчаса после конца занятия»: the form opens
+   15 min before the start and closes half an hour after the end, or at the moment written in schedule.json. */
+window.KYIV_NOW = function () {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  for (const tz of ['Europe/Kyiv', 'Europe/Kiev']) {
+    try {
+      const p = {};
+      new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+        minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).forEach(x => { p[x.type] = x.value; });
+      if (p.year && p.hour) return p.year + '-' + p.month + '-' + p.day + ' ' + (p.hour === '24' ? '00' : p.hour) + ':' + p.minute;
+    } catch (e) { /* an old browser without this zone name: the next one, then the device clock */ }
+  }
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+};
+/* the lesson of today: the last one whose date has come (the first one before them all); #<cls>-<NN> picks another */
+window.LESSON = (function (A) {
+  const h = location.hash.slice(1), pick = A.filter(x => x.id === h)[0];
+  if (pick) return pick;
+  const today = window.KYIV_NOW().slice(0, 10);
+  let L = A[0];
+  A.forEach(x => { if (x.date <= today) L = x; });
+  return L;
+})(window.LESSONS);
+/* 'before' the form opens, 'open', 'after' it has closed */
+window.LESSON_PHASE = function (L) {
+  const n = window.KYIV_NOW();
+  return n < L.open ? 'before' : n >= L.close ? 'after' : 'open';
+};
+/* end of lesson_pick */
+
 /* OPhS Lab: shared helpers for single-file simulations (no external libraries). */
 'use strict';
 const OP = (() => {
@@ -461,6 +496,16 @@ const OP = (() => {
       (x.id === L.id ? ' selected' : '') + '>' + esc(x.title) + ' (' + ddmm(x.date) + ')</option>').join('') + '</select>';
     $('#lsel').onchange = e => { location.hash = e.target.value; location.reload(); };
   } else $('#sub').textContent = L.group + ' · ' + L.title;
+  // the students' form is open only during the lesson (07.12.2026): outside it the teacher sees why nobody answers
+  function renderPhase() {
+    const ph = (!ANS.mock && window.LESSON_PHASE && L.open) ? window.LESSON_PHASE(L) : 'open';
+    $('#phase').classList.toggle('hidden', ph === 'open');
+    $('#phase').textContent = ph === 'before'
+      ? 'Учні зможуть відповідати з ' + L.open.slice(11) + ' (' + ddmm(L.open) + '): заняття о ' + L.start + '.'
+      : ph === 'after' ? 'Для учнів форма закрита: відповіді на питання цього заняття приймалися до ' + L.close.slice(11) +
+        ' (' + ddmm(L.close) + '). Перемикачі діють, але учні питань уже не бачать.' : '';
+  }
+  renderPhase(); setInterval(renderPhase, 15000);
 
   // ---- the teacher key: asked only while it is missing or wrong
   function renderKey() {
