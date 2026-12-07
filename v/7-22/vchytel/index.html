@@ -126,6 +126,7 @@ td.m { font-family: Consolas, monospace; letter-spacing: 1px; }
 .keyrow .btn { flex: 0 0 auto; }
 .keyrow input { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: #fff; }
 a.lnk { color: var(--ink3); font-size: 13px; }
+#lsel { font: inherit; font-size: 14px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line); background: #10204a; color: var(--ink); max-width: 100%; }
 </style>
 </head>
 <body>
@@ -452,8 +453,14 @@ const OP = (() => {
   let sel = null, cur = '', counts = {}, openBar = null, answersSel = [], busy = false, first = true;
   const LET = ['А', 'Б', 'В', 'Г', 'Ґ', 'Д'];
   const NUM = String(L.id).split('-')[1];          // lesson number: the column «Заняття 22» of the group sheet
-  $('#sub').textContent = L.group + ' · ' + L.title;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ddmm = s => s.slice(8, 10) + '.' + s.slice(5, 7);
+  // the page of a class (v/7/) takes the lesson of today; the list lets the teacher open another lesson of the class
+  if (window.LESSONS && window.LESSONS.length > 1) {
+    $('#sub').innerHTML = esc(L.group) + ' · <select id="lsel">' + window.LESSONS.map(x => '<option value="' + esc(x.id) + '"' +
+      (x.id === L.id ? ' selected' : '') + '>' + esc(x.title) + ' (' + ddmm(x.date) + ')</option>').join('') + '</select>';
+    $('#lsel').onchange = e => { location.hash = e.target.value; location.reload(); };
+  } else $('#sub').textContent = L.group + ' · ' + L.title;
 
   // ---- the teacher key: asked only while it is missing or wrong
   function renderKey() {
@@ -580,7 +587,8 @@ const OP = (() => {
       const rows = jrows.map(x => ({ name: x.name, correct: x.correct }));
       const s = JSON.stringify(rows);
       if (!rows.length || s === jsaved) return;
-      const d = new Date(), day = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0');
+      // the column date: the lesson's own date when the page knows it (another lesson opened later keeps its date)
+      const d = new Date(), day = L.date ? ddmm(L.date) : String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0');
       return ANS.post({ a: 'journal', key, lesson: L.id, group: L.group, num: NUM, day, rows }).then(q => { if (q && q.ok) jsaved = s; });
     }).catch(() => {});
   }
