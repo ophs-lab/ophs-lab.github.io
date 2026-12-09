@@ -134,7 +134,7 @@ footer { margin-top: 16px; font-size: 12.5px; color: var(--ink3); }
   <div class="panel" id="who"></div>
   <div class="card" id="card"></div>
   <div class="panel score hidden" id="score"></div>
-  <footer>Питання відкриває вчитель, і сторінка сама показує те, яке зараз на занятті. Поки питання відкрите, відповідь можна змінити: зараховується остання. Чи правильна відповідь, видно, коли вчитель закриє питання. Якщо ж ви певні, натисніть «Остаточна відповідь»: змінити її вже не можна, зате одразу видно, чи вона правильна, і правильну відповідь.</footer>
+  <footer>Питання відкриває вчитель, і сторінка сама показує те, яке зараз на занятті. Поки питання відкрите, відповідь можна змінити: зараховується остання. Чи правильна відповідь, видно, коли вчитель закриє питання. Якщо ж ви певні, натисніть «Остаточна відповідь»: змінити її вже не можна, зате одразу видно, чи вона правильна, і правильну відповідь.<br><br>Усі симуляції занять: <a href="https://ophs-lab.github.io/" style="color:#8ec5ff">ophs-lab.github.io</a></footer>
 </div>
 <pre id="selftest" class="hidden"></pre>
 <script>
@@ -281,7 +281,7 @@ const ANS = (() => {
   return { mock, ready, get, post, num, isRight, group, journal, normName };
 })();
 
-window.LESSONS = [{"id": "7-22", "title": "Заняття 22. Відносність руху", "group": "7 клас", "date": "2026-12-07", "start": "19:00", "open": "2026-12-07 18:45", "close": "2026-12-07 20:30"}, {"id": "7-23", "title": "Заняття 23. Додавання швидкостей", "group": "7 клас", "date": "2026-12-09", "start": "19:00", "open": "2026-12-09 18:45", "close": "2026-12-09 20:32"}];
+window.LESSONS = [{"id": "7-22", "title": "Заняття 22. Відносність руху", "group": "7 клас", "date": "2026-12-07", "start": "19:00", "open": "2026-12-07 18:45", "close": "2026-12-07 20:30"}, {"id": "7-23", "title": "Заняття 23. Додавання швидкостей", "group": "7 клас", "date": "2026-12-09", "start": "19:00", "open": "2026-12-09 18:45", "close": "2026-12-09 20:32"}, {"id": "7-24", "title": "Заняття 24. Рух річкою", "group": "7 клас", "date": "2026-12-11", "start": "19:00", "open": "2026-12-11 18:45", "close": "2026-12-11 20:30"}];
 /* The lesson of an answers page and whether its form is open for the students. build_sims.py puts window.LESSONS
    before this code: the lessons of the class (or the one lesson of a page v/<cls>-<NN>), each with id, title, group,
    date, start (HH:MM) and the form's open and close moments ('YYYY-MM-DD HH:MM', Kyiv time) from schedule.json.
