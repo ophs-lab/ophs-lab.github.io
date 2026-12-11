@@ -590,7 +590,12 @@ const OP = (() => {
     if (t.id !== cur) { status('Це питання вже закрите.', 'err'); return; }
     let v;
     if (t.type === 'choice') { v = choice || sent[t.id]; if (!v) { status('Виберіть варіант.', 'err'); return; } }
-    else { v = $('#ans').value.trim(); if (!isFinite(ANS.num(v))) { status('Впишіть число.', 'err'); return; } }
+    else {
+      v = $('#ans').value.trim(); if (!isFinite(ANS.num(v))) { status('Впишіть число.', 'err'); return; }
+      // a decimal point goes as a comma: the Google sheet of answers takes «2.5» for the date 2 May (11.12.2026: the
+      // answers «2.5», «20.2», «7.5» came back as dates); «2,5» stays a number there and is checked the same way
+      v = v.replace(/(\d)\.(\d)/g, '$1,$2');
+    }
     if (fin && !window.confirm('Остаточна відповідь: ' + label(t, v) + '. Змінити її вже не можна. Надіслати?')) return;
     status('Надсилаю…');
     const p = { a: 'answer', lesson: L.id, task: t.id, u: sid, name, ans: v };   // not «sid»: Google keeps that name
