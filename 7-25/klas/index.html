@@ -381,7 +381,7 @@ function RoadScene(cv, P) {
       if (i % sub) continue;
       const x = G.sx(i), big = i % every === 0, mid = i % 5 === 0;
       ctx.beginPath(); ctx.moveTo(x, yR); ctx.lineTo(x, yR + (big ? 1 : mid ? 0.75 : 0.5) * tick); ctx.stroke();
-      if (big && x > 0.7 * Fr && x < W - 2.8 * Fx) OP.label(ctx, x, yl, String(i), { size: Fr, color: '#b4500f' });
+      if (big && x > 0.7 * Fr && x + 0.32 * Fr * String(i).length < W - 16 - 2.0 * Fx) OP.label(ctx, x, yl, String(i), { size: Fr, color: '#b4500f' });
     }
     OP.label(ctx, W - 12, yl, 'x, м', { size: Fx, color: '#b4500f', align: 'right', bg: 'rgba(255,255,255,0.85)' });
   }
@@ -464,9 +464,9 @@ function RoadScene(cv, P) {
       const lab = Math.abs(vf) > 1e-6 ? b.relName : b.name;           // in a moving frame the arrow is the relative velocity
       if (lab) end(xf, xf + vr * sc, y, lab, b.arrow || '#1d2b44');
     });
-    if (Math.abs(vf) > 1e-6) {                        // in a moving frame the road flows back
-      const xg = W * 0.5, yg = G.yRoadB + 0.55 * (G.yR - G.yRoadB);
-      if (G.yR - G.yRoadB > 0.9 * Fa) { OP.arrow(ctx, xg, yg, xg - vf * sc, yg, '#16805a', 4); end(xg, xg - vf * sc, yg, 'дорога', '#16805a'); }
+    if (Math.abs(vf) > 1e-6) {                        // in a moving frame the road flows back; its arrow lies in the grass above the road
+      const xg = W * 0.5, yg = G.yRoadT - 0.8 * Fa, top = P.clock ? 1.5 * G.Fo + 10 : 0;
+      if (yg - 0.6 * Fa > top) { OP.arrow(ctx, xg, yg, xg - vf * sc, yg, '#16805a', 4); end(xg, xg - vf * sc, yg, 'дорога', '#16805a'); }
     }
   }
 
@@ -543,8 +543,8 @@ function RoadScene(cv, P) {
   }
 
   const ABOUT = {
-    bike: 'Шосе видно згори. Помаранчева лінійка лежить на узбіччі (координата <b>x</b>), підписи через 5 м, поділки через 1 м. Щосекунди під велосипедистом з’являється помаранчева мітка. Щоб знайти переміщення, читаємо координату на початку і в кінці, лічачи поділки від найближчого підпису, і віднімаємо: велосипедист почав рух не від 0 м.',
-    over: 'Легковик (синій) обганяє вантажівку (помаранчеву) дальньою смугою. Мітки щосекунди стоять під переднім бампером легковика. У системі відліку вантажівки вона стоїть, дорога пливе назад, а легковик рухається зі швидкістю <b>v₁ − v₂</b>: за обгін він зміщується відносно вантажівки на суму довжин, 4 м + 16 м.',
+    bike: 'Шосе видно згори. Помаранчева лінійка лежить на узбіччі (координата <b>x</b>), підписи через 5&nbsp;м, поділки через 1&nbsp;м. Щосекунди під велосипедистом з’являється помаранчева мітка. Щоб знайти переміщення, читаємо координату на початку і в кінці, лічачи поділки від найближчого підпису, і віднімаємо: велосипедист почав рух не від 0&nbsp;м.',
+    over: 'Легковик (синій) обганяє вантажівку (помаранчеву) дальньою смугою. Мітки щосекунди стоять під переднім бампером легковика. У системі відліку вантажівки вона стоїть, дорога рухається назад, а легковик рухається зі швидкістю <b>v₁ − v₂</b>: за обгін він зміщується відносно вантажівки на суму довжин, 4&nbsp;м + 16&nbsp;м.',
     meet: 'Два автомобілі їдуть назустріч один одному. У системі відліку синього автомобіля сірий наближається до нього зі швидкістю <b>v₁ + v₂</b>.',
   };
   const LABELS = { bike: ['Велосипедист', null], over: ['Легковик v₁', 'Вантажівка v₂'],
