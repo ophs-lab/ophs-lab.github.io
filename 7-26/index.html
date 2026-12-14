@@ -485,6 +485,26 @@ function RoadScene(cv, P) {
   const P = { view: 60, cam: 22, frame: 0, trails: -1, arrows: false, tmax: 10,
               bodies: [{ kind: 'car', lane: 1, x: 7, v: a, len: 4, color: '#1f6fe0' },
                        { kind: 'truck', lane: 0, x: 30, v: b, len: 18, color: '#e8791d' }] };
+  // capture mode for the slide video of the homework: #cap?i0=0&n=48&fps=24&w=1280&h=720&big=1 (the same scene, no clock)
+  if (location.hash.startsWith('#cap?')) {
+    const q = new URLSearchParams(location.hash.slice(5)), num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
+    const W = num('w', 1280), H = num('h', 720), fps = num('fps', 24), i0 = num('i0', 0), n = num('n', 48);
+    const el = document.createElement('canvas'); el.width = W; el.height = H;
+    OP.fontScale = num('fs', 1); OP.minFont = null;
+    const S = RoadScene({ el, ctx: el.getContext('2d'), w: W, h: H }, Object.assign({}, P, { big: q.get('big') === '1' }));
+    const out = [];
+    let t = 0;
+    const hh = 1 / 480;
+    for (let k = 0; k < i0 + n; k++) {
+      while (t < k / fps - 1e-9) { S.step(hh); t += hh; }
+      if (k >= i0) { S.draw(); out.push(el.toDataURL('image/png')); }
+    }
+    const pre = document.createElement('pre'); pre.id = 'frames'; pre.textContent = out.join(' ');
+    document.body.appendChild(pre);
+    const pf = document.createElement('pre'); pf.id = 'fonts'; pf.textContent = JSON.stringify({ w: W, min: OP.minFont, text: OP.minText || '' });
+    document.body.appendChild(pf);
+    return;
+  }
   const sc = RoadScene(cv, P);
   const clk = OP.clock(h => { sc.step(h); if (sc.t >= P.tmax) setRun(false); },
                        () => { sc.draw(); OP.$('#tt').textContent = OP.fmt(sc.t, 1) + ' с'; });
